@@ -1,0 +1,6 @@
+services:
+  api_produits:
+    image: ${DOCKER_REGISTRY-}apiproduits
+    build:
+      context: .
+      dockerfile: src/API_Produits/Dockerfile
