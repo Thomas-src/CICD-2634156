@@ -1,10 +1,13 @@
-name: CI
+name: CICD
 
 on:
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+
+env:
+  IMAGE_NAME: api-produits
 
 jobs:
   build-and-test:
@@ -27,3 +30,60 @@ jobs:
 
       - name: Exécuter les tests unitaires
         run: dotnet test API_Produits_CI_CD.sln --configuration Release --no-build --verbosity normal
+
+  docker-publish:
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Connexion à Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Configurer Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Construire et publier l'image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/API_Produits/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+  deploy:
+    needs: docker-publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    steps:
+      - name: Récupérer la nouvelle image
+        run: docker pull ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
+
+      - name: Arrêter et supprimer l'ancien conteneur
+        run: |
+          docker stop api-produits || true
+          docker rm api-produits || true
+
+      - name: Démarrer le nouveau conteneur
+        run: |
+          docker run -d \
+            --name api-produits \
+            --restart unless-stopped \
+            -p 8080:8080 \
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
+
+      - name: Vérifier que l'API répond
+        run: |
+          sleep 5
+          docker ps --filter name=api-produits
+          curl -fsS http://localhost:8080/ || docker logs api-produits
+
+      - name: Nettoyer les anciennes images
+        run: docker image prune -f
