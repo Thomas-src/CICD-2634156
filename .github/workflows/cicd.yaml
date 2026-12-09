@@ -76,14 +76,14 @@ jobs:
           docker run -d \
             --name api-produits \
             --restart unless-stopped \
-            -p 8080:8080 \
+            -p 80:8080 \
             ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
 
       - name: Vérifier que l'API répond
         run: |
           sleep 5
           docker ps --filter name=api-produits
-          curl -fsS http://localhost:8080/ || docker logs api-produits
+          curl -fsS http://localhost:80/ || docker logs api-produits
 
       - name: Nettoyer les anciennes images
         run: docker image prune -f
