@@ -64,7 +64,7 @@ public class ProduitsApiTests
         var produitCree = await response.Content.ReadFromJsonAsync<Produit>();
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        Assert.That(produitCree, Is.Not.Null);
+        Assert.That(produitCree, Is.Null);
         Assert.That(produitCree!.Id, Is.EqualTo(4));
         Assert.That(produitCree.Nom, Is.EqualTo("Webcam"));
     }
